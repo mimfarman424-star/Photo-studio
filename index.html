@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photo Studio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    body {
+      margin: 0;
+      background: #121212;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      background: #1e1e1e;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2c2c2c;
+    }
+    header h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+    .btn {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-green {
+      background: #10b981;
+    }
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .preview-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+    canvas {
+      max-width: 100%;
+      max-height: 55vh;
+      border-radius: 10px;
+      background: #1a1a1a;
+      display: none;
+    }
+    .placeholder {
+      text-align: center;
+      color: #9ca3af;
+      padding: 24px;
+    }
+    .controls {
+      background: #1e1e1e;
+      padding: 16px;
+      border-top: 1px solid #2c2c2c;
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+    }
+    .chip {
+      background: #2c2c2c;
+      color: #e5e7eb;
+      border: 1px solid #3f3f46;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: #3b82f6;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+    .slider-group {
+      margin-bottom: 12px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+      color: #d1d5db;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #3b82f6;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .actions button {
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Photo Studio</h1>
+    <label class="btn">
+      ছবি নিন
+      <input type="file" id="fileInput" accept="image/*" hidden />
+    </label>
+  </header>
+
+  <div class="preview-area">
+    <div id="placeholder" class="placeholder">
+      উপরের <b>"ছবি নিন"</b> বাটনে চাপুন এবং গ্যালারি থেকে একটি ছবি বাছাই করুন।
+    </div>
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="filters" id="filterBar">
+      <button class="chip active" data-filter="none">Normal</button>
+      <button class="chip" data-filter="grayscale(100%)">B&amp;W</button>
+      <button class="chip" data-filter="sepia(85%)">Sepia</button>
+      <button class="chip" data-filter="contrast(120%) saturate(135%)">Vivid</button>
+      <button class="chip" data-filter="hue-rotate(25deg) saturate(120%)">Warm</button>
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Brightness</span>
+        <span id="brightnessVal">100%</span>
+      </div>
+      <input type="range" id="brightness" min="40" max="160" value="100" />
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Contrast</span>
+        <span id="contrastVal">100%</span>
+      </div>
+      <input type="range" id="contrast" min="50" max="160" value="100" />
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="resetBtn" disabled>রিসেট</button>
+      <button class="btn btn-green" id="saveBtn" disabled>সেভ করুন</button>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const placeholder = document.getElementById("placeholder");
+
+    const brightnessInput = document.getElementById("brightness");
+    const contrastInput = document.getElementById("contrast");
+    const brightnessVal = document.getElementById("brightnessVal");
+    const contrastVal = document.getElementById("contrastVal");
+    const resetBtn = document.getElementById("resetBtn");
+    const saveBtn = document.getElementById("saveBtn");
+    const filterChips = document.querySelectorAll(".chip");
+
+    let img = new Image();
+    let isLoaded = false;
+    let selectedFilter = "none";
+
+    function renderImage() {
+      if (!isLoaded) return;
+
+      const b = brightnessInput.value;
+      const c = contrastInput.value;
+
+      brightnessVal.textContent = `${b}%`;
+      contrastVal.textContent = `${c}%`;
+
+      const filterString = [
+        selectedFilter !== "none" ? selectedFilter : "",
+        `brightness(${b}%)`,
+        `contrast(${c}%)`
+      ].filter(Boolean).join(" ");
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.filter = filterString;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    }
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        img = new Image();
+        img.onload = () => {
+          // বড় ছবি হলে মেমোরি ঠিক রাখতে সর্বোচ্চ প্রস্থ/উচ্চতা সীমাবদ্ধ করা
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          isLoaded = true;
+
+          placeholder.style.display = "none";
+          canvas.style.display = "block";
+          resetBtn.disabled = false;
+          saveBtn.disabled = false;
+
+          resetControls();
+          renderImage();
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function resetControls() {
+      brightnessInput.value = 100;
+      contrastInput.value = 100;
+      selectedFilter = "none";
+      filterChips.forEach((chip) => {
+        chip.classList.toggle("active", chip.dataset.filter === "none");
+      });
+    }
+
+    filterChips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        filterChips.forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        selectedFilter = chip.dataset.filter;
+        renderImage();
+      });
+    });
+
+    brightnessInput.addEventListener("input", renderImage);
+    contrastInput.addEventListener("input", renderImage);
+
+    resetBtn.addEventListener("click", () => {
+      resetControls();
+      renderImage();
+    });
+
+    saveBtn.addEventListener("click", () => {
+      if (!isLoaded) return;
+      const link = document.createElement("a");
+      link.download = `edited_${Date.now()}.jpg`;
+      link.href = canvas.toDataURL("image/jpeg", 0.92);
+      link.click();
+    });
+  </script>
+</body>
+</html>
